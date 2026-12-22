@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Formulir pengisian surat kuasa kendaraan dengan pratinjau otomatis." />
+  <title>Pembuat Surat Kuasa</title>
+  <style>
+    :root {
+      --navy: #183a63;
+      --navy-dark: #102b4b;
+      --blue-soft: #eaf1f8;
+      --ink: #202a35;
+      --muted: #64748b;
+      --line: #dbe3ec;
+      --surface: #ffffff;
+      --page-bg: #f3f6fa;
+      --danger: #b42318;
+    }
+
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; color: var(--ink); background: var(--page-bg); font-family: Arial, Helvetica, sans-serif; }
+    .topbar { background: linear-gradient(115deg, var(--navy-dark), var(--navy)); color: white; padding: 23px clamp(18px, 4vw, 52px); box-shadow: 0 3px 14px rgba(16, 43, 75, .15); }
+    .topbar-inner { max-width: 1440px; margin: 0 auto; }
+    .topbar h1 { margin: 0 0 6px; font-size: clamp(21px, 3vw, 29px); letter-spacing: .2px; }
+    .topbar p { margin: 0; color: #dce8f5; font-size: 14px; line-height: 1.5; }
+    .workspace { max-width: 1440px; margin: 25px auto 44px; padding: 0 clamp(14px, 3vw, 34px); display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 5px 18px rgba(24, 58, 99, .055); overflow: hidden; min-width: 0; }
+    .panel-heading { padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+    .panel-heading h2 { margin: 0; color: var(--navy-dark); font-size: 17px; }
+    .panel-heading p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .form-body { padding: 17px 20px 20px; }
+    fieldset { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+    legend { width: 100%; padding: 0 0 9px; margin-bottom: 12px; color: var(--navy); font-size: 13px; font-weight: 700; border-bottom: 1px solid #e8edf3; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+    .field { min-width: 0; margin: 0 0 12px; }
+    .field.full { grid-column: 1 / -1; }
+    label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #344256; }
+    input, select { width: 100%; min-height: 40px; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: var(--ink); font: 14px Arial, Helvetica, sans-serif; outline: none; transition: border-color .15s, box-shadow .15s; }
+    input:focus, select:focus { border-color: #4779b2; box-shadow: 0 0 0 3px rgba(71, 121, 178, .13); }
+    input::placeholder { color: #a0acb9; }
+    .hint { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .form-actions { display: flex; flex-wrap: wrap; gap: 9px; padding-top: 4px; }
+    button { border: 0; border-radius: 7px; padding: 11px 14px; font: 700 12px Arial, Helvetica, sans-serif; cursor: pointer; transition: transform .12s, opacity .12s, background .12s; }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-primary:hover { background: var(--navy-dark); }
+    .btn-danger { background: #fff1f0; color: var(--danger); }
+    .form-message { min-height: 17px; margin: 10px 0 0; color: var(--danger); font-size: 12px; line-height: 1.45; }
+    .preview-panel { min-width: 0; }
+    .preview-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 17px; border-bottom: 1px solid var(--line); background: #fbfcfe; }
+    .preview-toolbar strong { color: var(--navy-dark); font-size: 14px; }
+    .preview-toolbar span { color: var(--muted); font-size: 11px; }
+    .preview-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .preview-actions button { padding: 9px 12px; }
+    .preview-stage { padding: 22px; overflow: auto; background: #e9eef4; }
+
+    /* Dokumen surat A4. Isi dokumen kapital otomatis, kecuali bagian yang ditandai khusus. */
+    .paper { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 25mm 25mm 20mm; background: #fff; color: #111; box-shadow: 0 5px 22px rgba(15, 23, 42, .16); font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.45; text-transform: none; overflow-wrap: anywhere; }
+    .paper * { font-family: Arial, Helvetica, sans-serif; }
+    .paper-title { margin: 1mm 0 13mm; text-align: center; font-size: 13pt; font-weight: 700; text-decoration: underline; }
+    .paper p { margin: 0; }
+    .intro { margin-bottom: 3mm !important; }
+    .data-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8mm; }
+    .data-table td { padding: 1.3mm 0; vertical-align: top; font-weight: 400; }
+    .data-table td:first-child { width: 36%; padding-right: 3mm; }
+    .data-table td:nth-child(2) { width: 3%; text-align: center; }
+    .data-table td:last-child { width: 61%; font-weight: 400; }
+    .continuation { margin-top: -5mm !important; margin-bottom: 12mm !important; }
+    .grant { margin: 0 0 5mm !important; text-align: justify; line-height: 1.55; }
+    .closing { margin: 0 0 3mm !important; text-align: justify; line-height: 1.55; }
+    .city-date { margin: 9mm 0 5mm auto !important; width: 55%; text-align: right; text-transform: none; }
+    .preserve-case { text-transform: none !important; }
+    .signature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13mm; text-align: center; margin-top: 0; }
+    .signature-heading { min-height: 12mm; line-height: 1.4; }
+    .signature-space { height: 20mm; }
+    .signature-name { font-weight: 400; min-height: 8mm; }
+    .placeholder { color: #737373; }
+
+    @media (max-width: 1050px) { .workspace { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 14px; } .preview-stage { padding: 14px; } }
+    @media (max-width: 820px) { .workspace { grid-template-columns: 1fr; margin-top: 16px; } .preview-stage { padding: 12px; } }
+    @media (max-width: 560px) { .topbar { padding-top: 18px; padding-bottom: 18px; } .field-grid { grid-template-columns: 1fr; } .preview-toolbar { align-items: flex-start; flex-direction: column; } .preview-stage { padding: 8px; } .paper { margin-left: 0; margin-right: 0; } .preview-panel { overflow: hidden; } }
+    @page { size: A4 portrait; margin: 0; }
+    @media print {
+      html, body { width: 210mm; min-width: 210mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      body * { visibility: hidden !important; }
+      #surat, #surat * { visibility: visible !important; }
+      #surat { position: absolute !important; left: 0 !important; top: 0 !important; width: 210mm !important; min-height: 297mm !important; margin: 0 !important; padding: 25mm 25mm 20mm !important; box-shadow: none !important; border: 0 !important; transform: none !important; }
+      .paper { page-break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>PEMBUAT SURAT KUASA</h1>
+      <p>Isi data pada formulir. Pratinjau surat akan diperbarui secara otomatis dan siap dicetak.</p>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="panel" aria-labelledby="formTitle">
+      <div class="panel-heading">
+        <h2 id="formTitle">Formulir Pengisian</h2>
+        <p>Isi seluruh kolom sesuai identitas dan dokumen kendaraan. Data pada pratinjau surat akan otomatis menjadi huruf kapital sesuai ketentuan.</p>
+      </div>
+      <form id="kuasaForm" class="form-body" novalidate>
+        <fieldset>
+          <legend>A. DATA PIHAK KESATU — PEMBERI KUASA</legend>
+          <div class="field-grid">
+            <div class="field"><label for="nama1">Nama lengkap</label><input id="nama1" name="nama1" autocomplete="name" placeholder="Masukkan nama lengkap" required /></div>
+            <div class="field"><label for="nik1">NIK</label><input id="nik1" name="nik1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="16" autocomplete="off" placeholder="16 digit NIK" required /><small class="hint">Khusus angka, tepat 16 digit.</small></div>
+            <div class="field full"><label for="lahir1">Tempat/tanggal lahir</label><input id="lahir1" name="lahir1" placeholder="Contoh: Banjarbaru, 1 Januari 1990" required /></div>
+            <div class="field full"><label for="alamat1">Alamat (jalan/komplek/dusun)</label><input id="alamat1" name="alamat1" placeholder="Masukkan nama jalan, komplek, atau dusun" required /></div>
+            <div class="field"><label for="rt1">RT</label><input id="rt1" name="rt1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="Nomor RT (maks. 3 angka)" required /></div>
+            <div class="field"><label for="rw1">RW</label><input id="rw1" name="rw1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="Nomor RW (maks. 3 angka)" required /></div>
+            <div class="field"><label for="kel1">Kelurahan</label><input id="kel1" name="kel1" placeholder="Nama kelurahan" required /></div>
+            <div class="field"><label for="kec1">Kecamatan</label><input id="kec1" name="kec1" placeholder="Nama kecamatan" required /></div>
+            <div class="field"><label for="jenisWilayah1">Jenis Kota/Kabupaten</label><select id="jenisWilayah1" name="jenisWilayah1" required><option value="">Pilih Kota atau Kabupaten</option><option value="Kota">Kota</option><option value="Kabupaten">Kabupaten</option></select></div>
+            <div class="field"><label for="wilayah1">Nama Kota/Kabupaten</label><input id="wilayah1" name="wilayah1" placeholder="Nama kota/kabupaten" required /></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>B. DATA PIHAK KEDUA — PENERIMA KUASA</legend>
+          <div class="field-grid">
+            <div class="field"><label for="nama2">Nama lengkap</label><input id="nama2" name="nama2" placeholder="Masukkan nama lengkap" required /></div>
+            <div class="field"><label for="nik2">NIK</label><input id="nik2" name="nik2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="16" autocomplete="off" placeholder="16 digit NIK" required /><small class="hint">Khusus angka, tepat 16 digit.</small></div>
+            <div class="field full"><label for="lahir2">Tempat/tanggal lahir</label><input id="lahir2" name="lahir2" placeholder="Contoh: Banjarmasin, 1 Januari 1995" required /></div>
+            <div class="field full"><label for="alamat2">Alamat (jalan/komplek/dusun)</label><input id="alamat2" name="alamat2" placeholder="Masukkan nama jalan, komplek, atau dusun" required /></div>
+            <div class="field"><label for="rt2">RT</label><input id="rt2" name="rt2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="Nomor RT (maks. 3 angka)" required /></div>
+            <div class="field"><label for="rw2">RW</label><input id="rw2" name="rw2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="Nomor RW (maks. 3 angka)" required /></div>
+            <div class="field"><label for="kel2">Kelurahan</label><input id="kel2" name="kel2" placeholder="Nama kelurahan" required /></div>
+            <div class="field"><label for="kec2">Kecamatan</label><input id="kec2" name="kec2" placeholder="Nama kecamatan" required /></div>
+            <div class="field"><label for="jenisWilayah2">Jenis Kota/Kabupaten</label><select id="jenisWilayah2" name="jenisWilayah2" required><option value="">Pilih Kota atau Kabupaten</option><option value="Kota">Kota</option><option value="Kabupaten">Kabupaten</option></select></div>
+            <div class="field"><label for="wilayah2">Nama Kota/Kabupaten</label><input id="wilayah2" name="wilayah2" placeholder="Nama kota/kabupaten" required /></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>C. DATA KENDARAAN</legend>
+          <div class="field-grid">
+            <div class="field full"><label for="roda">Kendaraan</label><select id="roda" name="roda" required><option value="">Pilih kendaraan</option><option value="RODA DUA">RODA DUA</option><option value="RODA EMPAT">RODA EMPAT</option></select></div>
+            <div class="field"><label for="plat">Plat polisi</label><input id="plat" name="plat" placeholder="Contoh: DA 1234 ABC" required /></div>
+            <div class="field"><label for="merek">Merek</label><input id="merek" name="merek" placeholder="Contoh: Honda / Toyota" required /></div>
+            <div class="field"><label for="tahun">Tahun</label><input id="tahun" name="tahun" inputmode="numeric" maxlength="4" placeholder="Contoh: 2020" required /></div>
+            <div class="field"><label for="rangka">Nomor rangka</label><input id="rangka" name="rangka" placeholder="Masukkan nomor rangka" required /></div>
+            <div class="field"><label for="mesin">Nomor mesin</label><input id="mesin" name="mesin" placeholder="Masukkan nomor mesin" required /></div>
+            <div class="field"><label for="warna">Warna</label><input id="warna" name="warna" placeholder="Contoh: Hitam" required /></div>
+            <div class="field"><label for="bbm">Bahan bakar</label><input id="bbm" name="bbm" placeholder="Contoh: Bensin" required /></div>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <button class="btn-primary" type="button" id="printTop">CETAK / SIMPAN PDF</button>
+          <button class="btn-danger" type="button" id="resetBtn">RESET FORMULIR</button>
+        </div>
+        <p class="form-message" id="message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="panel preview-panel" aria-labelledby="previewTitle">
+      <div class="preview-toolbar">
+        <div>
+          <strong id="previewTitle">Pratinjau Surat Kuasa</strong><br />
+          <span>Ukuran A4 · Font Arial · Huruf kapital otomatis</span>
+        </div>
+        <div class="preview-actions"><button class="btn-primary" type="button" id="printBtn">CETAK / SIMPAN PDF</button></div>
+      </div>
+      <div class="preview-stage">
+        <article class="paper" id="surat" aria-label="Pratinjau surat kuasa">
+          <h2 class="paper-title">SURAT KUASA</h2>
+          <p class="intro">Yang bertanda tangan di bawah ini adalah :</p>
+          <table class="data-table" aria-label="Identitas pihak kesatu">
+            <tr><td>Nama Lengkap</td><td>:</td><td id="p-nama1" class="placeholder">................................</td></tr>
+            <tr><td>NIK</td><td>:</td><td id="p-nik1" class="placeholder preserve-case">................................</td></tr>
+            <tr><td>Tempat/Tanggal Lahir</td><td>:</td><td id="p-lahir1" class="placeholder">................................</td></tr>
+            <tr><td>Alamat</td><td>:</td><td id="p-alamat1" class="placeholder">................................</td></tr>
+          </table>
+          <p class="continuation">Selanjutnya disebut pihak KESATU.</p>
+
+          <p class="intro">Dengan ini memberikan kuasa kepada :</p>
+          <table class="data-table" aria-label="Identitas pihak kedua">
+            <tr><td>Nama Lengkap</td><td>:</td><td id="p-nama2" class="placeholder">................................</td></tr>
+            <tr><td>NIK</td><td>:</td><td id="p-nik2" class="placeholder preserve-case">................................</td></tr>
+            <tr><td>Tempat/Tanggal Lahir</td><td>:</td><td id="p-lahir2" class="placeholder">................................</td></tr>
+            <tr><td>Alamat</td><td>:</td><td id="p-alamat2" class="placeholder">................................</td></tr>
+          </table>
+          <p class="continuation">Selanjutnya disebut pihak KEDUA.</p>
+
+          <p class="grant">Pihak KESATU memberikan kuasa kepada Pihak KEDUA untuk mengurusi perlengkapan persyaratan ADMINISTRASI BPKB DAN STNK Kendaraan <span id="p-roda" class="placeholder">[BELUM DIISI]</span> dengan Plat Polisi : <span id="p-plat" class="placeholder">[BELUM DIISI]</span>, Merek : <span id="p-merek" class="placeholder">[BELUM DIISI]</span>, Tahun : <span id="p-tahun" class="placeholder">[BELUM DIISI]</span>, dengan Nomor Rangka : <span id="p-rangka" class="placeholder">[BELUM DIISI]</span> dan Nomor Mesin : <span id="p-mesin" class="placeholder">[BELUM DIISI]</span>. Warna : <span id="p-warna" class="placeholder">[BELUM DIISI]</span>, dengan Bahan Bakar <span id="p-bbm" class="placeholder">[BELUM DIISI]</span>.</p>
+
+          <p class="closing">Surat Kuasa ini dibuat dalam keadaan sadar tanpa adanya paksaan dari pihak manapun dan dapat dipergunakan serta bahan pertimbangan sebagaimana mestinya.</p>
+          <p class="closing">Demikian disampaikan untuk diketahui dan menjadi perhatian sebagaimana mestinya.</p>
+
+          <p class="city-date"><span class="preserve-case">Banjarbaru</span>, <span id="p-tanggal" class="preserve-case">................................</span></p>
+          <div class="signature-grid">
+            <div>
+              <p class="signature-heading">Yang Menerima Kuasa (Pihak Kedua)</p>
+              <div class="signature-space"></div>
+              <p class="signature-name" id="p-ttd2">................................</p>
+            </div>
+            <div>
+              <p class="signature-heading">Yang Memberi Kuasa (Pihak Pertama)</p>
+              <div class="signature-space"></div>
+              <p class="signature-name" id="p-ttd1">................................</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const form = document.getElementById('kuasaForm');
+      const message = document.getElementById('message');
+      const fieldNames = [
+        'nama1','nik1','lahir1','alamat1','rt1','rw1','kel1','kec1','jenisWilayah1','wilayah1',
+        'nama2','nik2','lahir2','alamat2','rt2','rw2','kel2','kec2','jenisWilayah2','wilayah2',
+        'roda','plat','merek','tahun','rangka','mesin','warna','bbm'
+      ];
+      const previewMap = {
+        nama1: 'p-nama1', nik1: 'p-nik1', lahir1: 'p-lahir1',
+        nama2: 'p-nama2', nik2: 'p-nik2', lahir2: 'p-lahir2',
+        roda: 'p-roda', plat: 'p-plat', merek: 'p-merek', tahun: 'p-tahun',
+        rangka: 'p-rangka', mesin: 'p-mesin', warna: 'p-warna', bbm: 'p-bbm'
+      };
+
+      function getValue(id) {
+        return document.getElementById(id).value.trim();
+      }
+
+      function cleanAddressPart(value) {
+        return String(value || '').trim().replace(/,/g, ' ').replace(/\s+/g, ' ');
+      }
+
+      // Kapitalisasi hanya untuk data yang diketik pengguna pada pratinjau.
+      // Teks baku surat, NIK, nama kota tetap, dan tanggal tidak diubah.
+      function previewValue(value) {
+        return String(value || '').toLocaleUpperCase('id-ID');
+      }
+
+      function formatAddress(side) {
+        const street = previewValue(cleanAddressPart(getValue('alamat' + side)));
+        const rt = cleanAddressPart(getValue('rt' + side));
+        const rw = cleanAddressPart(getValue('rw' + side));
+        const kel = previewValue(cleanAddressPart(getValue('kel' + side)));
+        const kec = previewValue(cleanAddressPart(getValue('kec' + side)));
+        const type = getValue('jenisWilayah' + side);
+        const region = previewValue(cleanAddressPart(getValue('wilayah' + side)));
+        const regionLabel = type === 'Kabupaten' ? 'KAB.' : 'KOTA';
+        return [street, 'RT. ' + rt, 'RW. ' + rw, 'KEL. ' + kel, 'KEC. ' + kec, regionLabel + ' ' + region]
+          .filter((part, index) => index === 0 ? Boolean(street) : !part.endsWith(' '))
+          .join(' ');
+      }
+
+      function formatCurrentDate() {
+        return new Intl.DateTimeFormat('id-ID', {
+          day: 'numeric', month: 'long', year: 'numeric'
+        }).format(new Date());
+      }
+
+      function updatePreview() {
+        Object.entries(previewMap).forEach(([name, outputId]) => {
+          const value = getValue(name);
+          const output = document.getElementById(outputId);
+          const placeholder = name === 'roda' || ['plat','merek','tahun','rangka','mesin','warna','bbm'].includes(name)
+            ? '[BELUM DIISI]' : '................................';
+          const displayedValue = name.startsWith('nik') ? value : previewValue(value);
+          output.textContent = displayedValue || placeholder;
+          output.classList.toggle('placeholder', !value);
+        });
+
+        [1, 2].forEach((side) => {
+          const address = formatAddress(side);
+          const output = document.getElementById('p-alamat' + side);
+          output.textContent = address || '................................';
+          output.classList.toggle('placeholder', !address);
+        });
+
+        document.getElementById('p-tanggal').textContent = formatCurrentDate();
+        document.getElementById('p-ttd1').textContent = previewValue(getValue('nama1')) || '................................';
+        document.getElementById('p-ttd2').textContent = previewValue(getValue('nama2')) || '................................';
+      }
+
+      function validateForm() {
+        for (const name of fieldNames) {
+          const input = document.getElementById(name);
+          if (!input.value.trim()) {
+            input.focus();
+            const label = document.querySelector('label[for="' + name + '"]');
+            message.textContent = 'Kolom "' + (label ? label.textContent : name) + '" belum diisi.';
+            return false;
+          }
+        }
+        for (const name of ['nik1', 'nik2']) {
+          const value = getValue(name);
+          if (!/^\d{16}$/.test(value)) {
+            document.getElementById(name).focus();
+            message.textContent = 'NIK pihak ' + (name === 'nik1' ? 'KESATU' : 'KEDUA') + ' harus tepat 16 digit angka.';
+            return false;
+          }
+        }
+        if (!/^\d{4}$/.test(getValue('tahun'))) {
+          document.getElementById('tahun').focus();
+          message.textContent = 'Tahun kendaraan harus terdiri dari 4 digit angka.';
+          return false;
+        }
+        message.textContent = '';
+        return true;
+      }
+
+      // Memblokir dan membersihkan semua karakter selain angka pada kolom NIK.
+      ['nik1', 'nik2'].forEach((id) => {
+        const input = document.getElementById(id);
+        input.addEventListener('keydown', (event) => {
+          const allowedKeys = ['Backspace','Delete','Tab','ArrowLeft','ArrowRight','Home','End'];
+          if (allowedKeys.includes(event.key) || event.ctrlKey || event.metaKey) return;
+          if (!/^\d$/.test(event.key)) event.preventDefault();
+        });
+        input.addEventListener('input', () => {
+          input.value = input.value.replace(/\D/g, '').slice(0, 16);
+          updatePreview();
+          message.textContent = '';
+        });
+      });
+
+      // Kolom RT dan RW hanya menerima angka, maksimal 3 digit, termasuk saat ditempel (paste).
+      ['rt1', 'rw1', 'rt2', 'rw2'].forEach((id) => {
+        const input = document.getElementById(id);
+        input.addEventListener('keydown', (event) => {
+          const allowedKeys = ['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+          if (allowedKeys.includes(event.key) || event.ctrlKey || event.metaKey) return;
+          if (!/^\d$/.test(event.key)) event.preventDefault();
+        });
+        input.addEventListener('input', () => {
+          input.value = input.value.replace(/\D/g, '').slice(0, 3);
+          updatePreview();
+          message.textContent = '';
+        });
+      });
+
+      form.addEventListener('input', (event) => {
+        if (event.target.id === 'tahun') event.target.value = event.target.value.replace(/\D/g, '').slice(0, 4);
+        updatePreview();
+        message.textContent = '';
+      });
+      form.addEventListener('change', () => { updatePreview(); message.textContent = ''; });
+
+      function printLetter() {
+        updatePreview();
+        if (!validateForm()) return;
+        window.print();
+      }
+      document.getElementById('printBtn').addEventListener('click', printLetter);
+      document.getElementById('printTop').addEventListener('click', printLetter);
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        if (!window.confirm('Hapus semua data yang sudah diisi?')) return;
+        form.reset();
+        message.textContent = '';
+        updatePreview();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      updatePreview();
+    })();
+  </script>
+</body>
+</html>
